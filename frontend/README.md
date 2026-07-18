@@ -1,32 +1,26 @@
-# React + TypeScript + Vite
+# DriveAlert frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Vite + React 19 + TypeScript client for the Driver Drowsiness Detector. Runs on-device face
+detection with [face-api.js](https://github.com/vladmandic/face-api), renders the live monitor,
+and reports session history from the backend API.
 
-Currently, two official plugins are available:
+See the [root README](../README.md) for full project setup, architecture, and environment
+variable documentation.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Scripts
 
-## React Compiler
+- `npm run dev` — start the Vite dev server (http://localhost:5173)
+- `npm run build` — type-check and build for production
+- `npm run preview` — preview the production build locally
+- `npm run lint` — run Oxlint
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Structure
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```text
+src/
+  components/   Shared UI (Navbar, StatusBadge, shadcn-style primitives in ui/)
+  hooks/        useDrowsinessDetection — camera + face-api detection loop
+  lib/          API client, alarm synthesis, EAR/MAR math, formatting, cn() helper
+  pages/        Landing, Monitor, Dashboard route components
+  types/        Shared TypeScript types for sessions/events
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

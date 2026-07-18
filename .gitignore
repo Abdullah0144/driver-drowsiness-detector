@@ -12,3 +12,6 @@ coverage/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Local JSON-file datastore (runtime data, not source)
+backend/data/db.json

@@ -22,27 +22,50 @@ Browser (React + face-api.js) -> local detection -> event logs -> Express API ->
 
 ## Tech stack
 
-- Frontend: React, TypeScript, Vite, Tailwind CSS, shadcn-style UI, react-router-dom, recharts
+- Frontend: React 19, TypeScript (strict), Vite, Tailwind CSS, shadcn-style UI, react-router-dom, recharts
 - Detection: face-api.js with Tiny Face Detector + 68-point landmarks + expression model
 - Backend: Node.js, Express, TypeScript, Mongoose
 - Persistence: MongoDB when configured, otherwise JSON file storage
 
+## Features
+
+- Real-time, on-device drowsiness and yawn detection (EAR/MAR based state machine)
+- Audible + full-screen visual alert on sustained eye closure
+- Session history and event-trend dashboard backed by the Express API
+- Light/dark theme, persisted across visits and following system preference by default
+- Route-level code splitting so the landing page doesn't pay for face-api.js/recharts
+- A React error boundary so a page-level failure shows a recoverable screen instead of a blank crash
+
 ## Project structure
 
 ```text
-frontend/          # Vite React application
-backend/           # Express + TypeScript API
+frontend/
+  src/
+    components/     Shared UI (Navbar, StatusBadge, ErrorBoundary, ui/ primitives)
+    hooks/          useDrowsinessDetection, useTheme, useDocumentTitle
+    lib/            API client, alarm synthesis, EAR/MAR math, formatting, cn() helper
+    pages/          Landing, Monitor, Dashboard route components
+    types/          Shared TypeScript types for sessions/events
+backend/
+  src/
+    controllers/    Request handlers and input validation
+    repository/     Storage-agnostic session repository (JSON file / MongoDB)
+    models/         Mongoose schema
+    routes/         Express route definitions
+    middleware/     Async error wrapper, error/404 handlers
+    utils/          Session summary computation
 README.md          # Project documentation
-package.json       # Root scripts for running the monorepo
+package.json       # Root scripts + npm workspaces config
 ```
 
 ## Setup and run
 
 ### 1. Install dependencies
 
+This is an npm workspaces monorepo (`frontend` + `backend`), so a single install at the root
+pulls in both:
+
 ```bash
-npm install --prefix frontend
-npm install --prefix backend
 npm install
 ```
 
@@ -72,11 +95,24 @@ This starts:
 npm run build
 ```
 
+### 5. Lint and type-check
+
+```bash
+npm run lint --prefix frontend       # Oxlint
+npm run build --prefix frontend      # tsc -b (strict) + Vite build
+npm run typecheck --prefix backend   # tsc --noEmit (strict)
+```
+
 ## Environment variables
 
 - PORT: HTTP port for the backend (default: 4000)
-- MONGODB_URI: Optional MongoDB connection string
+- MONGODB_URI: Optional MongoDB connection string. If unset or unreachable, the backend logs a
+  warning and falls back to the local JSON file store — it never crashes on startup because of it.
 - CLIENT_ORIGIN: Allowed CORS origin for the frontend (default: http://localhost:5173)
+- VITE_API_BASE_URL (frontend, optional): Base URL of the backend API. Defaults to
+  `http://localhost:4000/api` if unset.
+
+See `backend/.env.example` and `frontend/.env.example` for copyable templates.
 
 ## Known limitations and future improvements
 

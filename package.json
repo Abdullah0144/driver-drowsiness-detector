@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "concurrently -n frontend,backend -c blue,green \"npm run dev --prefix frontend\" \"npm run dev --prefix backend\"",
     "build": "npm run build --prefix frontend && npm run build --prefix backend",
-    "install:all": "npm install --prefix frontend && npm install --prefix backend && npm install"
+    "lint": "npm run lint --prefix frontend"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

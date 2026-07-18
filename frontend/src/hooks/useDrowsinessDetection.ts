@@ -34,6 +34,8 @@ interface UseDrowsinessDetectionOptions {
   active: boolean;
   /** Whether to draw landmark overlays on the canvas. */
   showLandmarks: boolean;
+  /** Whether to run a synthetic demo mode instead of requesting the camera. */
+  demoMode?: boolean;
   onEvent?: (event: DetectionEvent) => void;
   earThreshold?: number;
   drowsyMs?: number;
@@ -50,6 +52,7 @@ const MIN_BLINK_MS = 80;
 export function useDrowsinessDetection({
   active,
   showLandmarks,
+  demoMode = false,
   onEvent,
   earThreshold = 0.25,
   drowsyMs = 1500,
@@ -69,11 +72,14 @@ export function useDrowsinessDetection({
   const drowsyEmittedRef = useRef(false);
   const mouthOpenSinceRef = useRef<number | null>(null);
   const yawnEmittedRef = useRef(false);
+  const demoPhaseRef = useRef(0);
 
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const showLandmarksRef = useRef(showLandmarks);
   showLandmarksRef.current = showLandmarks;
+  const demoModeRef = useRef(demoMode);
+  demoModeRef.current = demoMode;
 
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [loadProgress, setLoadProgress] = useState(0);
@@ -146,11 +152,73 @@ export function useDrowsinessDetection({
   }, []);
 
   const runDetectionTick = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video || video.readyState < 2 || isProcessingRef.current) return;
+    if (isProcessingRef.current) return;
     isProcessingRef.current = true;
 
     try {
+      if (demoModeRef.current) {
+        const canvas = canvasRef.current;
+        const now = performance.now();
+        const phase = (now / 1000) % 12;
+        const demoEar = phase < 3 ? 0.2 : phase < 6 ? 0.26 : phase < 9 ? 0.34 : 0.29;
+        const demoMar = phase < 4 ? 0.18 : phase < 8 ? 0.6 : 0.24;
+
+        if (canvas) {
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#101010";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#f9fafb";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(canvas.width / 2, canvas.height / 2, 90, 120, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2 - 28, canvas.height / 2 - 20, 8, 0, Math.PI * 2);
+            ctx.arc(canvas.width / 2 + 28, canvas.height / 2 - 20, 8, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2 - 24, canvas.height / 2 + 28);
+            ctx.quadraticCurveTo(canvas.width / 2, canvas.height / 2 + 50, canvas.width / 2 + 24, canvas.height / 2 + 28);
+            ctx.stroke();
+          }
+        }
+
+        setEar(demoEar);
+        setMar(demoMar);
+
+        if (phase < 3) {
+          setStatus("alert");
+          if (!alertEmittedRef.current) {
+            alertEmittedRef.current = true;
+            onEventRef.current?.({ type: "alert", durationMs: 1800 });
+            setStats((s) => ({ ...s, alerts: s.alerts + 1 }));
+          }
+        } else if (phase < 6) {
+          setStatus("drowsy_warning");
+          if (!drowsyEmittedRef.current) {
+            drowsyEmittedRef.current = true;
+            onEventRef.current?.({ type: "drowsy_warning", durationMs: 1300 });
+            setStats((s) => ({ ...s, drowsyWarnings: s.drowsyWarnings + 1 }));
+          }
+        } else {
+          setStatus("awake");
+          alertEmittedRef.current = false;
+          drowsyEmittedRef.current = false;
+          if (phase > 9 && demoPhaseRef.current < 1) {
+            onEventRef.current?.({ type: "blink" });
+            setStats((s) => ({ ...s, blinks: s.blinks + 1 }));
+          }
+        }
+
+        demoPhaseRef.current = phase > 9 ? 1 : 0;
+        return;
+      }
+
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+
       const detections = await faceapi
         .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
         .withFaceLandmarks()
@@ -276,6 +344,14 @@ export function useDrowsinessDetection({
 
   const startCamera = useCallback(async () => {
     setError(null);
+    if (demoModeRef.current) {
+      setStatus("ready");
+      intervalRef.current = window.setInterval(() => {
+        void runDetectionTick();
+      }, intervalMs);
+      return;
+    }
+
     setStatus("requesting_camera");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -315,8 +391,7 @@ export function useDrowsinessDetection({
       stopCamera();
       setStatus(modelsLoaded ? "ready" : "idle");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, modelsLoaded]);
+  }, [active, modelsLoaded, startCamera, stopCamera]);
 
   useEffect(() => stopCamera, [stopCamera]);
 

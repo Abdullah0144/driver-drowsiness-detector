@@ -8,6 +8,7 @@ import { useDrowsinessDetection, type DetectionEvent } from "@/hooks/useDrowsine
 import { Alarm } from "@/lib/alarm";
 import { api } from "@/lib/api";
 import { formatDuration } from "@/lib/format";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { CreateEventInput } from "@/types/session";
 
 const BATCH_FLUSH_MS = 2500;
@@ -20,11 +21,14 @@ const EVENT_LABEL: Record<CreateEventInput["type"], string> = {
 };
 
 export function Monitor() {
+  useDocumentTitle("Live Monitor — DriveAlert");
+
   const [sessionActive, setSessionActive] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [showLandmarks, setShowLandmarks] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [recentEvents, setRecentEvents] = useState<{ label: string; time: string }[]>([]);
@@ -53,7 +57,13 @@ export function Monitor() {
     stats,
     resetStats,
     retryCamera,
-  } = useDrowsinessDetection({ active: sessionActive, showLandmarks, onEvent: handleEvent });
+  } = useDrowsinessDetection({ active: sessionActive, showLandmarks, demoMode, onEvent: handleEvent });
+
+  useEffect(() => {
+    if ((status === "camera_denied" || status === "camera_unavailable") && sessionActive && !demoMode) {
+      setDemoMode(true);
+    }
+  }, [demoMode, sessionActive, status]);
 
   // Session timer
   useEffect(() => {
@@ -142,8 +152,12 @@ export function Monitor() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       {isAlert && (
-        <div className="animate-alert-flash fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 text-white">
-          <AlertTriangle className="h-20 w-20" />
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="animate-alert-flash fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 text-white"
+        >
+          <AlertTriangle className="h-20 w-20" aria-hidden="true" />
           <p className="text-5xl font-black tracking-tight">WAKE UP!</p>
           <p className="text-lg font-medium">Drowsiness detected — pull over safely if you're driving.</p>
         </div>
@@ -160,12 +174,20 @@ export function Monitor() {
           <StatusBadge status={status} />
           {sessionActive ? (
             <Button variant="destructive" onClick={() => void handleStop()} disabled={busy}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CameraOff />}
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <CameraOff aria-hidden="true" />
+              )}
               Stop Session
             </Button>
           ) : (
             <Button onClick={() => void handleStart()} disabled={busy || !modelsLoaded}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera />}
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Camera aria-hidden="true" />
+              )}
               Start Session
             </Button>
           )}
@@ -184,7 +206,7 @@ export function Monitor() {
             <div className="relative aspect-video w-full bg-black">
               {!modelsLoaded && !detectionError && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/90 text-white">
-                  <Loader2 className="h-8 w-8 animate-spin" />
+                  <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
                   <p className="text-sm font-medium">Loading detection models…</p>
                   <div className="w-56">
                     <Progress value={loadProgress} />
@@ -195,18 +217,31 @@ export function Monitor() {
 
               {modelsLoaded && !sessionActive && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/70">
-                  <Video className="h-10 w-10" />
+                  <Video className="h-10 w-10" aria-hidden="true" />
                   <p className="text-sm">Press "Start Session" to activate your webcam.</p>
                 </div>
               )}
 
               {(status === "camera_denied" || status === "camera_unavailable") && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/95 px-6 text-center text-white">
-                  <CameraOff className="h-10 w-10 text-destructive" />
+                  <CameraOff className="h-10 w-10 text-destructive" aria-hidden="true" />
                   <p className="max-w-sm text-sm">{detectionError}</p>
-                  <Button size="sm" variant="secondary" onClick={() => void retryCamera()}>
-                    Try Again
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => void retryCamera()}>
+                      Try Again
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setDemoMode(true)}>
+                      Use Demo Mode
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {demoMode && sessionActive && (
+                <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
+                  <span className="rounded-full bg-primary/90 px-4 py-1.5 text-xs font-semibold text-white">
+                    Demo mode active — camera unavailable, showing a simulated detection flow
+                  </span>
                 </div>
               )}
 
@@ -230,9 +265,14 @@ export function Monitor() {
                 ref={videoRef}
                 muted
                 playsInline
+                aria-label="Live webcam preview used for on-device drowsiness detection"
                 className="absolute inset-0 h-full w-full -scale-x-100 object-cover"
               />
-              <canvas ref={canvasRef} className="absolute inset-0 h-full w-full -scale-x-100" />
+              <canvas
+                ref={canvasRef}
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full -scale-x-100"
+              />
             </div>
           </CardContent>
         </Card>
@@ -276,7 +316,11 @@ export function Monitor() {
                 className="w-full"
                 onClick={() => setShowLandmarks((v) => !v)}
               >
-                {showLandmarks ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showLandmarks ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
                 {showLandmarks ? "Hide" : "Show"} Landmarks
               </Button>
             </CardContent>

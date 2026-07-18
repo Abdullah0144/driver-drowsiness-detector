@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Camera, Eye, Gauge, ShieldCheck, Timer, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 
 const stats = [
   { label: "Detection latency", value: "~100ms" },
@@ -52,12 +53,14 @@ const features = [
 ];
 
 export function Landing() {
+  useDocumentTitle("DriveAlert — Real-time driver drowsiness detection");
+
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
       {/* Hero */}
       <section className="flex flex-col items-center gap-6 py-20 text-center sm:py-28">
         <span className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/50 px-4 py-1.5 text-xs font-medium text-muted-foreground">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" />
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
           Client-side ML · No data leaves your browser
         </span>
         <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-foreground sm:text-6xl">
@@ -110,10 +113,13 @@ export function Landing() {
         <h2 className="text-center text-3xl font-bold tracking-tight">How it works</h2>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {steps.map((step) => (
-            <Card key={step.title} className="border-border/80">
+            <Card
+              key={step.title}
+              className="border-border/80 transition-shadow duration-200 hover:shadow-md"
+            >
               <CardHeader>
                 <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <step.icon className="h-5.5 w-5.5" />
+                  <step.icon className="h-5.5 w-5.5" aria-hidden="true" />
                 </div>
                 <CardTitle className="text-lg">{step.title}</CardTitle>
               </CardHeader>
@@ -130,9 +136,12 @@ export function Landing() {
         <h2 className="text-center text-3xl font-bold tracking-tight">Under the hood</h2>
         <div className="mt-12 grid gap-6 sm:grid-cols-2">
           {features.map((f) => (
-            <div key={f.title} className="flex gap-4 rounded-xl border border-border p-5">
+            <div
+              key={f.title}
+              className="flex gap-4 rounded-xl border border-border p-5 transition-shadow duration-200 hover:shadow-md"
+            >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-foreground">
-                <f.icon className="h-5 w-5" />
+                <f.icon className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
                 <h3 className="font-semibold">{f.title}</h3>

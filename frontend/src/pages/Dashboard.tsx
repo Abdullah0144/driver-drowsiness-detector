@@ -5,10 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatDateTime, formatDuration } from "@/lib/format";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { cn } from "@/lib/utils";
 import type { Session } from "@/types/session";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 export function Dashboard() {
+  useDocumentTitle("Dashboard — DriveAlert");
+
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +73,8 @@ export function Dashboard() {
             Review recent monitoring sessions, alert counts, and fatigue trends.
           </p>
         </div>
-        <Button variant="outline" onClick={() => void loadSessions()}>
-          <RefreshCcw className="h-4 w-4" />
+        <Button variant="outline" onClick={() => void loadSessions()} disabled={loading}>
+          <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" />
           Refresh
         </Button>
       </div>
@@ -72,7 +85,7 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="mb-8 grid gap-4 md:grid-cols-4">
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard title="Sessions" value={summary.totalSessions} icon={Activity} />
         <StatCard title="Alerts" value={summary.totalAlerts} icon={AlertTriangle} />
         <StatCard title="Yawns" value={summary.totalYawns} icon={Eye} />
@@ -87,7 +100,7 @@ export function Dashboard() {
         <CardContent>
           {loading ? (
             <div className="flex h-72 items-center justify-center text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               Loading analytics…
             </div>
           ) : summary.chartData.length === 0 ? (
@@ -98,12 +111,43 @@ export function Dashboard() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={summary.chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                  <XAxis dataKey="label" tick={{ fontSize: 12 }} minTickGap={20} />
-                  <YAxis allowDecimals={false} />
-                  <Tooltip />
-                  <Line type="monotone" dataKey="alerts" stroke="#ef4444" strokeWidth={2} />
-                  <Line type="monotone" dataKey="yawns" stroke="#2563eb" strokeWidth={2} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                    minTickGap={20}
+                  />
+                  <YAxis allowDecimals={false} tick={{ fill: "var(--color-muted-foreground)" }} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--color-card)",
+                      borderColor: "var(--color-border)",
+                      borderRadius: "var(--radius-md)",
+                      fontSize: 12,
+                    }}
+                    labelStyle={{ color: "var(--color-foreground)", fontWeight: 600 }}
+                    itemStyle={{ color: "var(--color-foreground)" }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: 12, color: "var(--color-muted-foreground)" }}
+                    formatter={(value: string) => (value === "alerts" ? "Alerts" : "Yawns")}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="alerts"
+                    stroke="var(--color-alert)"
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="yawns"
+                    stroke="var(--color-chart-secondary)"
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -119,39 +163,46 @@ export function Dashboard() {
         <CardContent>
           {loading ? (
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               Loading sessions…
             </div>
           ) : sessions.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">No sessions recorded yet.</div>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border">
-              <table className="min-w-full text-left text-sm">
-                <thead className="bg-secondary/60">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Started</th>
-                    <th className="px-4 py-3 font-medium">Duration</th>
-                    <th className="px-4 py-3 font-medium">Alerts</th>
-                    <th className="px-4 py-3 font-medium">Yawns</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((session) => (
-                    <tr key={session.id} className="border-t border-border">
-                      <td className="px-4 py-3">{formatDateTime(session.startedAt)}</td>
-                      <td className="px-4 py-3">{formatDuration(session.summary.durationMs)}</td>
-                      <td className="px-4 py-3">{session.summary.totalAlerts}</td>
-                      <td className="px-4 py-3">{session.summary.totalYawns}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant={session.endedAt ? "secondary" : "warning"}>
-                          {session.endedAt ? "Completed" : "Active"}
-                        </Badge>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                  <thead className="bg-secondary/60">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Started</th>
+                      <th className="px-4 py-3 font-medium">Duration</th>
+                      <th className="px-4 py-3 font-medium">Alerts</th>
+                      <th className="px-4 py-3 font-medium">Yawns</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {sessions.map((session) => (
+                      <tr
+                        key={session.id}
+                        className="border-t border-border transition-colors hover:bg-secondary/40"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3">{formatDateTime(session.startedAt)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          {formatDuration(session.summary.durationMs)}
+                        </td>
+                        <td className="px-4 py-3">{session.summary.totalAlerts}</td>
+                        <td className="px-4 py-3">{session.summary.totalYawns}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant={session.endedAt ? "secondary" : "warning"}>
+                            {session.endedAt ? "Completed" : "Active"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>
@@ -170,14 +221,14 @@ function StatCard({
   icon: typeof Activity;
 }) {
   return (
-    <Card>
+    <Card className="transition-shadow duration-200 hover:shadow-md">
       <CardContent className="flex items-center justify-between p-5">
         <div>
           <p className="text-sm text-muted-foreground">{title}</p>
           <p className="mt-1 text-2xl font-semibold">{value}</p>
         </div>
         <div className="rounded-lg bg-primary/10 p-2 text-primary">
-          <Icon className="h-5 w-5" />
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </CardContent>
     </Card>

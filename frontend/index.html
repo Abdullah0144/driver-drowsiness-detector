@@ -9,6 +9,25 @@
       name="description"
       content="Real-time, in-browser driver drowsiness detection using facial landmark analysis."
     />
+    <meta property="og:title" content="DriveAlert — Driver Drowsiness Detection" />
+    <meta
+      property="og:description"
+      content="Real-time, in-browser driver drowsiness detection using facial landmark analysis."
+    />
+    <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("drivealert-theme");
+          var isDark =
+            stored === "dark" ||
+            (stored !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (isDark) document.documentElement.classList.add("dark");
+        } catch {
+          /* localStorage unavailable (e.g. privacy mode) — default to light */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
